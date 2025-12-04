@@ -1,729 +1,223 @@
+
 <!DOCTYPE html>
 <html lang="nl">
-
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GNWC Projectenkaart</title>
+  <title>Afvalbakken kaart (klassiek grijs icoon)</title>
 
   <!-- Leaflet CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
   <style>
-    /* =============== Basis layout + huisstijl randen =============== */
-    html,
-    body {
-      height: 100%;
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      border-top: 5px solid #86bc25;
-      /* groen */
-      border-bottom: 10px solid #b3cbd9;
-      /* blauwgrijs */
-      overflow: hidden;
-      /* geen scrollbalken */
-    }
+    html, body { height: 100%; margin: 0; }
+    #map { height: 100%; width: 100%; }
 
-    #map {
-      height: 100%;
-      width: 100%;
-    }
-
-    /* =============== Titelbadge (middenboven) =============== */
-    .map-title {
-      position: absolute;
-      top: 0px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #86bc25;
-      color: #436026;
-      padding: 8px 20px;
-      border-radius: 10px;
-      z-index: 1000;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-      text-align: center;
-    }
-
-    .map-title h1 {
-      margin: 0;
-      font-size: 25px;
-      font-weight: 700;
-    }
-
-    .map-title p {
-      margin: 2px 0 0;
-      font-size: 14px;
-      color: #e7f2cf;
-    }
-
-    /* =============== Tooltip / pin-label look =============== */
-    .name-id-tooltip {
-      font-weight: 600;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
-      border: 1px solid rgba(0, 0, 0, .15);
-    }
-
-    .leaflet-tooltip {
-      background: #fff;
-      color: #222;
-      border: 1px solid rgba(0, 0, 0, .25);
-    }
-
-    .leaflet-tooltip a,
-    .leaflet-popup-content a {
-      color: #1a73e8;
-      text-decoration: underline;
-      font-weight: 500;
-    }
-
-    .leaflet-tooltip a:hover,
-    .leaflet-popup-content a:hover {
-      color: #0b59c7;
-      text-decoration: none;
-    }
-
-    /* =============== Rechter stapel: spacing + uniforme breedte =============== */
-    .leaflet-top.leaflet-right {
+    /* Compact info/legenda-paneel onder de layer control */
+    .map-info {
       margin-top: 8px;
-    }
-
-    .leaflet-top.leaflet-right .leaflet-control {
-      margin-bottom: 8px;
-    }
-
-    .leaflet-top.leaflet-right .leaflet-control {
-      width: 240px;
-      min-width: 240px;
-      box-sizing: border-box;
-      border-radius: 8px;
-      font: 14px/1.3 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-      color: #436026;
-    }
-
-    /* =============== “Card”-look voor onze (filter)legenda =============== */
-    .legend {
       background: #fff;
+      border-radius: 6px;
       padding: 10px 12px;
-      border-radius: 8px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
-      max-height: 45vh;
-      overflow: auto;
-    }
-
-    .legend h4 {
-      margin: 0 0 6px;
+      box-shadow: 0 2px 6px rgba(0,0,0,.15);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
       font-size: 14px;
+      color: #333;
+      max-width: 260px;
+      line-height: 1.3;
     }
-
-    .legend .group {
-      margin-bottom: 10px;
-    }
-
-    .legend .row {
+    .legend-row {
       display: flex;
       align-items: center;
-      gap: 6px;
-      margin: 3px 0;
-    }
-
-    .legend .controls {
-      display: flex;
       gap: 8px;
-      margin: 6px 0 8px;
-      flex-wrap: wrap;
     }
-
-    .legend .controls button {
-      font-size: 12px;
-      padding: 2px 6px;
-      border: 1px solid #ddd;
-      background: #f6f6f6;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-
-    .legend .controls button:hover {
-      background: #eee;
-    }
-
-    /* =============== Mooie checkbox/radio-stijl =============== */
-    .legend input[type="checkbox"],
-    .leaflet-control-layers input[type="checkbox"],
-    .leaflet-control-layers input[type="radio"] {
-      appearance: none;
-      -webkit-appearance: none;
-      -moz-appearance: none;
-      width: 16px;
-      height: 16px;
-      border: 2px solid #86bc25;
-      border-radius: 3px;
-      background: #fff;
-      cursor: pointer;
-      position: relative;
-      transition: .2s;
-    }
-
-    .legend input[type="checkbox"]:checked,
-    .leaflet-control-layers input[type="checkbox"]:checked,
-    .leaflet-control-layers input[type="radio"]:checked {
-      background: #86bc25;
-      border-color: #86bc25;
-    }
-
-    .legend input[type="checkbox"]:checked::after,
-    .leaflet-control-layers input[type="checkbox"]:checked::after,
-    .leaflet-control-layers input[type="radio"]:checked::after {
-      content: '';
-      position: absolute;
-      left: 4px;
-      top: 0px;
-      width: 4px;
-      height: 8px;
-      border: solid #fff;
-      border-width: 0 2px 2px 0;
-      transform: rotate(45deg);
-    }
-
-    /* =============== Leaflet layer control (stijl) =============== */
-    .leaflet-control-layers {
-      background: #fff;
-      border: 2px solid #86bc25;
-      border-radius: 8px;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
-    }
-
-    .leaflet-control-layers-base label,
-    .leaflet-control-layers-overlays label {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 14px;
-      padding: 2px 6px;
-    }
-
-    .leaflet-control-layers label:hover {
-      background: rgba(134, 188, 37, .1);
-    }
-
-    /* =============== Layer control collapsed / hamburger =============== */
-    .leaflet-control-layers.collapsed {
-      background: transparent !important;
-      border: 0 !important;
-      box-shadow: none !important;
-      padding: 0 !important;
-    }
-
-    .leaflet-control-layers.collapsed .leaflet-control-layers-toggle {
-      display: block;
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      background-color: #86bc25 !important;
-      background-image: none !important;
-      border: 0 !important;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
-      position: relative;
-    }
-
-    .leaflet-control-layers.collapsed .leaflet-control-layers-toggle::after {
-      content: '≡';
-      position: absolute;
-      top: 50%;
-      transform: translateY(-50%);
-      left: 8px;
-      color: #fff;
-      font-weight: 700;
-      font-size: 18px;
-      line-height: 1;
-      margin: 0;
-    }
-
-    .leaflet-bar .leaflet-control-layers-toggle,
-    .leaflet-bar .leaflet-control-layers-toggle:hover {
-      border: none !important;
-    }
-
-    /* =============== Collapsible panel-stijl (voor legenda & filters) =============== */
-    .legend details.panel {
-      padding: 0;
-    }
-
-    .legend details.panel>summary {
-      list-style: none;
-      cursor: pointer;
-      padding: 8px 10px;
-      font-weight: 600;
-      color: #436026;
-      background: #f6fbef;
-      border-radius: 6px 6px 0 0;
-    }
-
-    .legend details.panel[open]>summary {
-      border-bottom: 1px solid #e3efcf;
-    }
-
-    .legend .panel-body {
-      padding: 8px 10px 10px;
-    }
-
-    /* =============== Responsive: controls onderaan op mobiel =============== */
-    @media (max-width: 768px) {
-      .leaflet-top.leaflet-right {
-        top: auto;
-        bottom: 8px;
-        right: 0;
-        left: auto;
-      }
-
-      .leaflet-top.leaflet-right .leaflet-control {
-        width: 92vw;
-        max-width: 360px;
-        margin-right: 8px;
-      }
-
-      .leaflet-control-layers {
-        width: 100%;
-      }
+    .legend-icon {
+      display: inline-flex;
+      width: 20px; height: 20px;
     }
   </style>
 </head>
-
 <body>
-  <div class="map-title">
-    <h1>GNWC Testkaart</h1>
-    <p>Update: november 2025</p>
-  </div>
-
   <div id="map"></div>
 
-  <!-- Leaflet & Turf -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin="">
+  </script>
 
   <script>
-    // ====== DATA-INSTELLINGEN ======
-    // Gebruik jsDelivr CDN voor betrouwbare toegang (ook met CORS)
-    const GEOJSON_URL = 'https://cdn.jsdelivr.net/gh/Fgnwc/gnwc-geojson@main/polygons.geojson?v=' + Date.now();
-    const NAME_FIELD = 'fid';
-    const ID_FIELD = 'Projectnaam';
-    const HOVER_FIELDS = ['Beschrijving', 'Projecttype', 'Projectstatus', 'Projectleider', 'Einddatum contract', 'Oppervlak', 'Website'];
-    const LABEL_ZOOM = 20; // vanaf dit zoomniveau verschijnen marker-naamlabels
+    // =========================
+    // Config / constanten
+    // =========================
 
-    // ====== KAART BASIS ======
+    // Data-bron (bestand naast index.html). Vereist http(s), geen file://
+    const GEOJSON_URL = 'Afvalbakken.geojson';
+
+    // Icoonstijl (klassiek grijze prullenbak)
+    const ICON_COLOR = '#606161';
+    const ICON_SIZE  = 26;
+
+    // Pins worden pas zichtbaar vanaf dit zoomniveau
+    const MIN_PIN_ZOOM = 16;
+
+    // =========================
+    // Icoondefinitie (divIcon met inline SVG)
+    // =========================
+    const trashIconClassic = L.divIcon({
+      className: 'trash-pin',
+      html: `
+        <svg xmlns="http://www.w3.org/2000/svg" width="${ICON_SIZE}" height="${ICON_SIZE}" viewBox="0 0 448 512" aria-hidden="true">
+          <!-- Handvat + deksel -->
+          <path fill="${ICON_COLOR}" d="M135.2 17.7C140.6 7.4 151.4 0 163.5 0h121c12.1 0 22.9 7.4 28.3 17.7L328 32H432c8.8 0 16 7.2 16 16s-7.2 16-16 16H16C7.2 64 0 56.8 0 48s7.2-16 16-16H120l15.2-14.3z"/>
+          <!-- Bak -->
+          <path fill="${ICON_COLOR}" d="M53.2 467c1.6 25.3 22.6 45 48 45h245.6c25.4 0 46.4-19.7 48-45L416 128H32l21.2 339z"/>
+        </svg>
+      `,
+      iconAnchor: [ICON_SIZE / 2, ICON_SIZE] // punt onderaan het icoon
+    });
+
+    // =========================
+    // Kaart en basislagen
+    // =========================
+    // preferCanvas voor betere performance bij veel markers
     const map = L.map('map', { preferCanvas: true });
+
     const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 20, attribution: '&copy; OpenStreetMap contributors'
+      maxZoom: 20,
+      attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    // Pane voor 'Wijkaanpak' (lager dan standaard overlay ~400)
-    const wijkaanpakPane = map.createPane('wijkaanpak');
-    wijkaanpakPane.style.zIndex = 350;
-    wijkaanpakPane.style.pointerEvents = 'auto';
-
-    // Esri satelliet
     const esriSat = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       { maxZoom: 20, attribution: 'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics' }
     );
 
-    // Containers
-    const polygonLayer = L.layerGroup().addTo(map);
-    const centroidPins = L.layerGroup().addTo(map);
+    // Laag voor de punten (bewust nog niet toegevoegd; zichtbaarheidslogica regelt dit)
+    const pointsLayer = L.layerGroup();
 
-    // Kleurpalet
-    const colorCache = {};
-    const palette = ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc949', '#af7aa1', '#ff9da7', '#9c755f', '#bab0ab'];
-    function pickColor(key) {
-      if (!key) return '#4e79a7';
-      if (!colorCache[key]) colorCache[key] = palette[Object.keys(colorCache).length % palette.length];
-      return colorCache[key];
+    // =========================
+    // Info-control (wisselt tussen tip ↔ legenda)
+    // =========================
+    const pinsInfoControl = L.control({ position: 'topright' });
+    pinsInfoControl.onAdd = function () {
+      const div = L.DomUtil.create('div', 'map-info');
+      div.setAttribute('role', 'note');
+      // Start met "tip"; bij eerste sync wordt dit indien nodig naar "legenda" gezet
+      div.innerHTML = '<strong>Tip:</strong> Zoom verder in om de afvalbakken te zien.';
+      return div;
+    };
+
+    // Helper om de inhoud te wisselen op basis van zichtbaarheid van de pins
+    function renderPinsInfo(isLegend) {
+      const c = pinsInfoControl.getContainer();
+      if (!c) return;
+      if (isLegend) {
+        c.innerHTML = `
+          <div class="legend-row">
+            <span class="legend-icon" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 448 512">
+                <path fill="${ICON_COLOR}" d="M135.2 17.7C140.6 7.4 151.4 0 163.5 0h121c12.1 0 22.9 7.4 28.3 17.7L328 32H432c8.8 0 16 7.2 16 16s-7.2 16-16 16H16C7.2 64 0 56.8 0 48s7.2-16 16-16H120l15.2-14.3z"/>
+                <path fill="${ICON_COLOR}" d="M53.2 467c1.6 25.3 22.6 45 48 45h245.6c25.4 0 46.4-19.7 48-45L416 128H32l21.2 339z"/>
+              </svg>
+            </span>
+            <span>Locatie afvalbak</span>
+          </div>
+        `;
+      } else {
+        c.innerHTML = '<strong>Tip:</strong> Zoom verder in om de afvalbakken te zien.';
+      }
     }
 
-    function styleFeature(feature) {
-      const name = feature.properties?.[NAME_FIELD];
-      return { color: '#333', weight: 1, fillColor: pickColor(name), fillOpacity: 0.35 };
-    }
-    // Dikke gestreepte (stippel) outline, geen vulling, speciaal voor Wijkaanpak
-    function styleWijkaanpak(feature) {
-      return {
-        pane: 'wijkaanpak',
-        color: '#436026',
-        weight: 4,
-        dashArray: '8 6',
-        fill: false,
-        fillOpacity: 0,
-        opacity: 1
-      };
-    }
-
-    function setHoverStyle(layer, isHover) {
-      const baseWeight = layer.options.weight ?? 1;
-      const newStyle = { weight: isHover ? baseWeight + 1 : baseWeight };
-      if (layer.options.fill !== false) newStyle.fillOpacity = isHover ? 0.55 : 0.35;
-      layer.setStyle(newStyle);
-    }
-
-    // Tooltip/Popup HTML
-    function buildHoverHTML(props) {
-      if (!props) return '';
-      const lines = [];
-      if (props[NAME_FIELD] !== undefined) lines.push(`<b>${NAME_FIELD}:</b> ${props[NAME_FIELD]}`);
-      if (props[ID_FIELD] !== undefined) lines.push(`<b>${ID_FIELD}:</b> ${props[ID_FIELD]}`);
-      HOVER_FIELDS.forEach(f => {
-        if (f in props && props[f] != null) {
-          let value = props[f];
-          if (typeof value === 'string') value = value.trim();
-          if (String(f).toLowerCase() === 'website' && value) {
-            const url = String(value);
-            const fullUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
-            const label = fullUrl.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-            value = `<a href="${fullUrl}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-          }
-          if (value !== '' && value != null) lines.push(`<b>${f}:</b> ${value}`);
-        }
-      });
-      return lines.join('<br>');
-    }
-
-    // Index & unieke waarden
-    const featureEntries = []; // {poly, marker, props}
-    const unique = { Projecttype: new Set(), Projectleider: new Set(), Projectstatus: new Set() };
-    const selected = { Projecttype: new Set(), Projectleider: new Set(), Projectstatus: new Set() };
-
-    // Hulpfunctie voor robuuste detectie Wijkaanpak
-    function isWijkaanpakFeature(f) {
-      const v = String(f.properties?.Projecttype ?? '').trim().toLowerCase();
-      return v === 'wijkaanpak';
-    }
-
-    // Filter-gedreven zichtbaarheid
-    function updateVisibility() {
-      featureEntries.forEach(({ poly, marker, props }) => {
-        const type = props.Projecttype ?? '—';
-        const leider = props.Projectleider ?? '—';
-        const status = props.Projectstatus ?? '—';
-        const show = selected.Projecttype.has(type) && selected.Projectleider.has(leider) && selected.Projectstatus.has(status);
-
-        if (show) {
-          if (!map.hasLayer(poly)) poly.addTo(polygonLayer);
-          if (!map.hasLayer(marker)) centroidPins.addLayer(marker);
-        } else {
-          if (map.hasLayer(poly)) polygonLayer.removeLayer(poly);
-          if (map.hasLayer(marker)) centroidPins.removeLayer(marker);
-        }
-      });
-    }
-
-    // Zoom-gestuurde markerlabels (alleen voor zichtbare pins)
-    function updateMarkerLabels() {
-      const show = map.getZoom() >= LABEL_ZOOM;
-      featureEntries.forEach(({ marker }) => {
-        if (!map.hasLayer(marker)) return;
-        if (show) marker.openTooltip(); else marker.closeTooltip();
-      });
-    }
-
-    // ====== DATA LADEN ======
+    // =========================
+    // Data laden (GeoJSON) + initiale kaartbegrenzing
+    // =========================
     fetch(GEOJSON_URL, { cache: 'no-store' })
-      .then(r => {
+      .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
-      .then(data => {
-        // 1) Wijkaanpak (onder)
-        const gjWijkaanpak = L.geoJSON(data, {
-          filter: isWijkaanpakFeature,
-          pane: 'wijkaanpak',
-          interactive: true,
-          style: styleWijkaanpak,
-          onEachFeature: (feature, layer) => {
-            const props = feature.properties || {};
-            const type = props.Projecttype ?? '—';
-            const leider = props.Projectleider ?? '—';
-            const status = props.Projectstatus ?? '—';
-            unique.Projecttype.add(type); unique.Projectleider.add(leider); unique.Projectstatus.add(status);
-
-            const hoverHtml = buildHoverHTML(props);
-            if (hoverHtml) layer.bindTooltip(hoverHtml, { sticky: true, direction: 'top', interactive: true });
-
-            layer.on({
-              mouseover: e => setHoverStyle(e.target, true),
-              mouseout: e => setHoverStyle(e.target, false),
-              click: e => { layer.closeTooltip(); layer.openPopup(e.latlng); }
-            });
-            layer.bindPopup(`<div>${hoverHtml}</div>`, { autoPan: true, closeButton: true, maxWidth: 320 });
-
-            // Marker met fid in de pin
-            let latlng;
-            try { const c = turf.centroid(feature).geometry.coordinates; latlng = [c[1], c[0]]; }
-            catch (e) { latlng = layer.getBounds().getCenter(); }
-
-            const id = props?.[ID_FIELD] ?? '—';
-            const fidValue = props?.[NAME_FIELD] ?? '';
-            const greenIcon = L.divIcon({
-              className: "custom-pin",
-              html: `
-                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="32" viewBox="0 0 20 30">
-                  <path fill="#86bc25" stroke="#333" stroke-width="1"
-                        d="M10 0C4.5 0 0 4.5 0 10c0 7.5 10 20 10 20s10-12.5 10-20C20 4.5 15.5 0 10 0z"/>
-                  <circle cx="10" cy="10" r="7" fill="white"/>
-                  <text x="10" y="13" text-anchor="middle" font-size="8" font-weight="700" fill="#436026">${fidValue}</text>
-                </svg>`,
-              iconAnchor: [10, 26], popupAnchor: [0, -22]
-            });
-            const marker = L.marker(latlng, { icon: greenIcon });
-            marker.bindTooltip(`${id}`, { permanent: false, direction: 'auto', className: 'name-id-tooltip', offset: [0, 0] });
-            marker.bindPopup(`<div>${hoverHtml}</div>`);
-            featureEntries.push({ poly: layer, marker, props });
-          }
+      .then((data) => {
+        // Points renderen met het custom icoon
+        const gjPoints = L.geoJSON(data, {
+          pointToLayer: (feature, latlng) => L.marker(latlng, { icon: trashIconClassic })
         });
 
-        // 2) Overig (erboven)
-        const gjOverig = L.geoJSON(data, {
-          filter: f => !isWijkaanpakFeature(f),
-          style: styleFeature,
-          onEachFeature: (feature, layer) => {
-            const props = feature.properties || {};
-            const type = props.Projecttype ?? '—';
-            const leider = props.Projectleider ?? '—';
-            const status = props.Projectstatus ?? '—';
-            unique.Projecttype.add(type); unique.Projectleider.add(leider); unique.Projectstatus.add(status);
+        // Voeg GeoJSON toe aan de puntenlaag (zichtbaarheid wordt elders bepaald)
+        gjPoints.addTo(pointsLayer);
 
-            const hoverHtml = buildHoverHTML(props);
-            if (hoverHtml) layer.bindTooltip(hoverHtml, { sticky: true, direction: 'top', interactive: true });
+        // Kaart op data zoomen + min/max-bounds instellen
+        const bounds = gjPoints.getBounds();
+        if (bounds.isValid()) {
+          map.fitBounds(bounds, { padding: [40, 40] });
+          map.setMinZoom(map.getZoom());               // niet verder uitzoomen dan de data
+          const padded = bounds.pad(0.2);              // kleine marge
+          map.setMaxBounds(padded);                    // niet buiten de regio pannen
+          map.on('drag', () => map.panInsideBounds(padded, { animate: true }));
+        } else {
+          // Fallback als er geen geldige bounds zijn
+          map.setView([52.1, 5.3], 8);
+        }
 
-            layer.on({
-              mouseover: e => setHoverStyle(e.target, true),
-              mouseout: e => setHoverStyle(e.target, false),
-              click: e => { layer.closeTooltip(); layer.openPopup(e.latlng); }
-            });
-            layer.bindPopup(`<div>${hoverHtml}</div>`, { autoPan: true, closeButton: true, maxWidth: 320 });
+        // =========================
+        // Laagregeling + info-paneel op basis van zoom
+        // =========================
+        function syncPinsVisibility() {
+          const pinsVisible = map.getZoom() >= MIN_PIN_ZOOM;
 
-            let latlng;
-            try { const c = turf.centroid(feature).geometry.coordinates; latlng = [c[1], c[0]]; }
-            catch (e) { latlng = layer.getBounds().getCenter(); }
-
-            const id = props?.[ID_FIELD] ?? '—';
-            const fidValue = props?.[NAME_FIELD] ?? '';
-            const greenIcon = L.divIcon({
-              className: "custom-pin",
-              html: `
-                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="32" viewBox="0 0 20 30">
-                  <path fill="#86bc25" stroke="#333" stroke-width="1"
-                        d="M10 0C4.5 0 0 4.5 0 10c0 7.5 10 20 10 20s10-12.5 10-20C20 4.5 15.5 0 10 0z"/>
-                  <circle cx="10" cy="10" r="7" fill="white"/>
-                  <text x="10" y="13" text-anchor="middle" font-size="8" font-weight="700" fill="#436026">${fidValue}</text>
-                </svg>`,
-              iconAnchor: [10, 26], popupAnchor: [0, -22]
-            });
-            const marker = L.marker(latlng, { icon: greenIcon });
-            marker.bindTooltip(`${id}`, { permanent: false, direction: 'auto', className: 'name-id-tooltip', offset: [0, 0] });
-            marker.bindPopup(`<div>${hoverHtml}</div>`);
-            featureEntries.push({ poly: layer, marker, props });
+          if (pinsVisible) {
+            if (!map.hasLayer(pointsLayer)) pointsLayer.addTo(map);
+          } else {
+            if (map.hasLayer(pointsLayer)) map.removeLayer(pointsLayer);
           }
-        });
 
-        // Lagen toevoegen: eerst Wijkaanpak (onder), dan Overig (erboven)
-        gjWijkaanpak.addTo(polygonLayer);
-        gjOverig.addTo(polygonLayer);
-        gjWijkaanpak.bringToBack();
+          // Toon legenda wanneer pins zichtbaar zijn; anders een tip
+          renderPinsInfo(pinsVisible);
+        }
 
-        // Fit bounds op beide lagen
-        const allBounds = gjOverig.getBounds().extend(gjWijkaanpak.getBounds());
-        map.fitBounds(allBounds, { padding: [40, 40] });
-
-        // =============== Max/min zoom & boundary box (punt 4 & 5) ===============
-        // MinZoom = huidige zoom (alles in beeld); MaxBounds = padded area
-        map.setMinZoom(map.getZoom());
-        const paddedBounds = allBounds.pad(0.2); // 20% marge
-        map.setMaxBounds(paddedBounds);
-        map.on('drag', () => map.panInsideBounds(paddedBounds, { animate: true }));
-
-        // Selecties initialiseren op "alles"
-        selected.Projecttype = new Set(unique.Projecttype);
-        selected.Projectleider = new Set(unique.Projectleider);
-        selected.Projectstatus = new Set(unique.Projectstatus);
-
-        // Pins op de kaart + filters en labels direct syncen
-        featureEntries.forEach(({ marker }) => centroidPins.addLayer(marker));
-        updateVisibility();
-        updateMarkerLabels();
-        map.on('zoomend', updateMarkerLabels);
-
-        // =============== Controls (punt 1,2,3) ===============
-        // Basemap/overlays switch (collapsed + hover open/close)
-        const layersCtrl = L.control.layers(
+        // Layer control bovenaan (baselayers + overlay)
+        L.control.layers(
           { 'OpenStreetMap': osm, 'Satelliet (Esri)': esriSat },
-          { 'Vlakken': polygonLayer, 'Naam/ID pins': centroidPins },
+          { 'Afvalbakken': pointsLayer },
           { collapsed: true, position: 'topright' }
         ).addTo(map);
-        const lcEl = layersCtrl._container;
-        lcEl.addEventListener('mouseenter', () => layersCtrl._expand());
-        lcEl.addEventListener('mouseleave', () => layersCtrl._collapse());
 
-        // Losse symbolen-legenda
-        const legendCtrl = L.control({ position: 'topright' });
-        legendCtrl.onAdd = function () {
-          const div = L.DomUtil.create('div', 'legend');
-          L.DomEvent.disableClickPropagation(div);
-          L.DomEvent.disableScrollPropagation(div);
-          div.innerHTML = `
-            <details class="panel" open>
-              <summary>Legenda</summary>
-              <div class="panel-body">
-                <div class="row">
-                  <svg width="22" height="32" viewBox="0 0 20 30" style="vertical-align:middle;">
-                    <path fill="#86bc25" stroke="#333" stroke-width="1"
-                      d="M10 0C4.5 0 0 4.5 0 10c0 7.5 10 20 10 20s10-12.5 10-20C20 4.5 15.5 0 10 0z"/>
-                    <circle cx="10" cy="10" r="7" fill="white"/>
-                  </svg>
-                  <span>GNWC-project</span>
-                </div>
-                <div class="row" style="align-items:center; margin-top:6px;">
-                  <svg width="30" height="10">
-                    <line x1="0" y1="5" x2="30" y2="5"
-                      stroke="#436026" stroke-width="4" stroke-dasharray="8 6"/>
-                  </svg>
-                  <span>Wijkaanpakgebied</span>
-                </div>
-              </div>
-            </details>
-          `;
-          return div;
-        };
-        legendCtrl.addTo(map);
+        // Info-control daaronder
+        pinsInfoControl.addTo(map);
 
-        // Filterlegenda (Projecttype / Projectleider / Projectstatus), met gelijke breedte/opmaak
-        buildLegendControl();
+        // Eerste sync meteen na initialisatie
+        syncPinsVisibility();
 
-        // Debug (optioneel)
-        // console.log('Wijkaanpak features:', gjWijkaanpak.getLayers().length);
-        // console.log('Overig features:', gjOverig.getLayers().length);
+        // Bij elke zoomwijziging opnieuw beoordelen
+        map.on('zoomend', syncPinsVisibility);
       })
-      .catch(err => {
-        console.error('Failed to load GeoJSON', err);
-        alert('Failed to load GeoJSON. Controleer GEOJSON_URL en de console.');
+      .catch((err) => {
+        console.error('Failed to load GeoJSON:', err);
+        alert(
+          'GeoJSON laden mislukt.\n' +
+          '- Controleer dat Afvalbakken.geojson naast index.html staat\n' +
+          '- Start een lokale webserver (geen file://) i.v.m. CORS\n' +
+          '- Controleer dat de GeoJSON geldig is (FeatureCollection met Point geometrieën)'
+        );
       });
 
-    // =============== Filterlegenda (behoudt alle 3 filters) ===============
-    function buildLegendControl() {
-      const legend = L.control({ position: 'topright' });
-      legend.onAdd = function () {
-        const div = L.DomUtil.create('div', 'legend');
-        L.DomEvent.disableClickPropagation(div);
-        L.DomEvent.disableScrollPropagation(div);
-
-        // Panel container
-        const details = document.createElement('details');
-        details.className = 'panel';
-        details.setAttribute('open', ''); // desktop open; mobiel zie media query (optioneel kun je JS gebruiken)
-
-        const summary = document.createElement('summary');
-        summary.textContent = 'Filters';
-        details.appendChild(summary);
-
-        const body = document.createElement('div');
-        body.className = 'panel-body';
-
-        function onCheckboxChange(e) {
-          const field = e.target.dataset.field;
-          const val = e.target.dataset.value;
-          if (e.target.checked) selected[field].add(val);
-          else selected[field].delete(val);
-          updateVisibility();
-          updateMarkerLabels();
-        }
-
-        function makeSection(fieldLabel, fieldKey) {
-          const wrapper = document.createElement('div'); wrapper.className = 'group';
-          const title = document.createElement('h4'); title.textContent = fieldLabel; wrapper.appendChild(title);
-
-          const controls = document.createElement('div'); controls.className = 'controls';
-          const btnAll = document.createElement('button'); btnAll.type = 'button'; btnAll.textContent = 'Alles';
-          const btnNone = document.createElement('button'); btnNone.type = 'button'; btnNone.textContent = 'Geen';
-          controls.appendChild(btnAll); controls.appendChild(btnNone); wrapper.appendChild(controls);
-
-          const values = Array.from(unique[fieldKey]).filter(v => v !== undefined && v !== null);
-          values.sort((a, b) => String(a).localeCompare(String(b), 'nl', { numeric: true }));
-
-          values.forEach(v => {
-            const row = document.createElement('label'); row.className = 'row';
-            const cb = document.createElement('input'); cb.type = 'checkbox';
-            cb.checked = selected[fieldKey].has(v);
-            cb.dataset.field = fieldKey; cb.dataset.value = v;
-            cb.addEventListener('change', onCheckboxChange);
-            const span = document.createElement('span'); span.textContent = v;
-            row.appendChild(cb); row.appendChild(span); wrapper.appendChild(row);
-          });
-
-          btnAll.onclick = () => {
-            values.forEach(v => selected[fieldKey].add(v));
-            wrapper.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = true);
-            updateVisibility(); updateMarkerLabels();
-          };
-          btnNone.onclick = () => {
-            selected[fieldKey].clear();
-            wrapper.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
-            updateVisibility(); updateMarkerLabels();
-          };
-
-          return wrapper;
-        }
-
-        body.appendChild(makeSection('Projecttype', 'Projecttype'));
-        body.appendChild(makeSection('Projectleider', 'Projectleider'));
-        body.appendChild(makeSection('Projectstatus', 'Projectstatus'));
-
-        details.appendChild(body);
-        div.appendChild(details);
-        return div;
-      };
-      legend.addTo(map);
-    }
-
-    // Klikreactie op de kaart naar open stad
-    map.on('click', function (e) {
-      const lat = e.latlng.lat.toFixed(6);
-      const lng = e.latlng.lng.toFixed(6);
-
-      // Create the message with the coordinates
-      var message = {
-        lat: lat,
-        lng: lng
-      };
-
-      // Send the message to the parent window
-      window.parent.postMessage(message, '*');
+    // =========================
+    // Klikinteractie
+    // - Stuurt lat/lng naar de parent via postMessage
+    // - Plaatst exact één klik-marker (oude wordt verwijderd)
+    // =========================
+    let clickMarker = null;
+    map.on('click', (e) => {
+      const lat = e.latlng.lat, lng = e.latlng.lng;
+      window.parent.postMessage({ lat: lat.toFixed(6), lng: lng.toFixed(6) }, '*');
+      if (clickMarker) map.removeLayer(clickMarker);
+      clickMarker = L.marker([lat, lng]).addTo(map);
     });
-
-
-    // Klik genereert marker
-    let marker; // variable to store the marker
-
-    map.on('click', function (e) {
-      const lat = e.latlng.lat;
-      const lng = e.latlng.lng;
-
-      // If a marker already exists, remove it
-      if (marker) {
-        map.removeLayer(marker);
-      }
-
-      // Create a new marker at the clicked location
-      marker = L.marker([lat, lng]).addTo(map);
-
-    });
-
-
-
-
-
-
   </script>
 </body>
-
 </html>
